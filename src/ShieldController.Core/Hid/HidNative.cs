@@ -4,7 +4,7 @@ using Microsoft.Win32.SafeHandles;
 namespace ShieldController.Core.Hid;
 
 /// <summary>Win32 HID, SetupAPI and file APIs used to find and talk to HID devices.</summary>
-internal static partial class HidNative
+internal static class HidNative
 {
     public const int DIGCF_PRESENT = 0x02;
     public const int DIGCF_DEVICEINTERFACE = 0x10;
@@ -71,9 +71,6 @@ internal static partial class HidNative
     [DllImport("hid.dll", CharSet = CharSet.Unicode)]
     public static extern bool HidD_GetProductString(SafeFileHandle device, char[] buffer, int bufferLength);
 
-    [DllImport("hid.dll", CharSet = CharSet.Unicode)]
-    public static extern bool HidD_GetSerialNumberString(SafeFileHandle device, char[] buffer, int bufferLength);
-
     [DllImport("hid.dll")]
     public static extern int HidP_GetCaps(nint preparsedData, out HIDP_CAPS capabilities);
 
@@ -88,6 +85,25 @@ internal static partial class HidNative
 
     [DllImport("setupapi.dll")]
     public static extern bool SetupDiDestroyDeviceInfoList(nint deviceInfoSet);
+
+    public const int CR_SUCCESS = 0;
+    public const int CR_BUFFER_SMALL = 0x1A;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DEVPROPKEY
+    {
+        public Guid fmtid;
+        public uint pid;
+    }
+
+    public static readonly DEVPROPKEY DEVPKEY_Device_InstanceId = new()
+    {
+        fmtid = new Guid("78c34fc8-104a-4aca-9ea4-524d52996e57"),
+        pid = 256,
+    };
+
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+    public static extern int CM_Get_Device_Interface_PropertyW(string deviceInterface, ref DEVPROPKEY propertyKey, out uint propertyType, byte[]? propertyBuffer, ref uint propertyBufferSize, uint flags);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern SafeFileHandle CreateFile(string fileName, uint desiredAccess, uint shareMode, nint securityAttributes, uint creationDisposition, uint flagsAndAttributes, nint templateFile);

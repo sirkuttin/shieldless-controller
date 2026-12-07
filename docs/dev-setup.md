@@ -6,25 +6,41 @@
 - [ViGEmBus](https://github.com/nefarius/ViGEmBus): virtual Xbox 360 controller driver
 - [HidHide](https://github.com/nefarius/HidHide) (`winget install Nefarius.HidHide`): hides the raw controller from games
 
-## HidHide configuration (until the app manages it itself)
+## Projects
+
+| Project | What it is |
+|---|---|
+| `src/ShieldController.Core` | HID access, report decoding, command channel, Xbox bridge, HidHide handling, Bluetooth pairing |
+| `src/ShieldController.App` | Tray app (`ShieldController.exe`) |
+| `src/ShieldController.Cli` | Console front end for testing (`--probe`, `--pair`) |
+
+Don't run the tray app and the console tool at the same time: each would create its own virtual Xbox controller.
+
+## HidHide
+
+The app manages HidHide itself (`HidHideGuard`):
+
+- On start it adds its own exe to HidHide's allow list and turns hiding on.
+- Each controller it connects to is hidden from other apps; on exit those entries are removed again,
+  so the raw controller works as a plain HID device while the app isn't running. After a crash they stay hidden until the next start.
+- The allow list is per exe path, so every build folder registers itself the first time it runs.
+- A device that was already connected when HidHide was installed only disappears after it restarts once (replug it).
+
+Inspect the current state with:
 
 ```powershell
-$cli = 'C:\Program Files\Nefarius Software Solutions\HidHide\x64\HidHideCLI.exe'
-& $cli --app-reg "<repo>\src\ShieldController.Cli\bin\Debug\net10.0-windows10.0.19041.0\ShieldController.Cli.exe" `
-       --dev-hide "HID\VID_0955&PID_7214\<instance>" --cloak-on
+& 'C:\Program Files\Nefarius Software Solutions\HidHide\x64\HidHideCLI.exe' --app-list --dev-list --cloak-state
 ```
 
-- Find the instance path with `HidHideCLI.exe --dev-gaming`. It differs per USB port and for Bluetooth.
-- A newly hidden device only disappears after it restarts: replug it, or run
-  `pnputil /restart-device "USB\VID_0955&PID_7214\<instance>"` as administrator.
-- The allow list is per executable path, so a Release build or another output folder must be registered separately.
-- While cloaking is on and the app isn't running, games see no SHIELD controller at all. `--cloak-off` undoes it.
-
-## Running the prototype
+## Running
 
 ```powershell
-dotnet run --project src\ShieldController.Cli            # Xbox 360 emulation
+dotnet run --project src\ShieldController.App            # tray app
+dotnet run --project src\ShieldController.Cli            # console Xbox 360 emulation
 dotnet run --project src\ShieldController.Cli -- --probe # query firmware and serial number
+dotnet run --project src\ShieldController.Cli -- --pair  # pair over Bluetooth
 ```
 
-If the controller is also paired with a SHIELD TV and connects to it over Bluetooth, its input goes there instead of over USB.
+The tray app logs to `%LOCALAPPDATA%\ShieldController\log.txt`.
+
+If the controller is also paired with a SHIELD TV and connects to it over Bluetooth, its input goes there instead of to the PC.

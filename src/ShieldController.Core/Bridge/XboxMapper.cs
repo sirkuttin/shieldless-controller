@@ -2,10 +2,10 @@ using Nefarius.ViGEm.Client.Targets;
 using Nefarius.ViGEm.Client.Targets.Xbox360;
 using ShieldController.Core.Shield;
 
-namespace ShieldController.Cli;
+namespace ShieldController.Core.Bridge;
 
 /// <summary>Copies a SHIELD controller state onto a virtual Xbox 360 controller.</summary>
-internal static class XboxMapper
+public static class XboxMapper
 {
     private static readonly (ShieldButtons Shield, Xbox360Button Xbox)[] ButtonMap =
     [

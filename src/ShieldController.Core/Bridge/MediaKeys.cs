@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace ShieldController.Cli;
+namespace ShieldController.Core.Bridge;
 
 /// <summary>Sends Windows media keys (volume up/down) through SendInput.</summary>
 internal static class MediaKeys

@@ -1,28 +1,30 @@
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Enumeration;
 
-namespace ShieldController.Cli;
+namespace ShieldController.Core.Bluetooth;
 
 /// <summary>Finds an unpaired SHIELD controller over classic Bluetooth and pairs it with Windows.</summary>
-internal static class BluetoothPairing
+public static class BluetoothPairing
 {
     private const string ControllerName = "NVIDIA Controller";
 
-    public static async Task<int> PairAsync(CancellationToken cancellationToken)
+    /// <summary>Searches for up to <paramref name="timeout"/> and pairs the first SHIELD controller found.</summary>
+    /// <returns>True if the controller is paired afterwards.</returns>
+    public static async Task<bool> PairAsync(TimeSpan timeout, Action<string> log, CancellationToken cancellationToken)
     {
-        Console.WriteLine("Searching for an unpaired SHIELD controller (up to 2 minutes)...");
-        var info = await FindAsync(TimeSpan.FromMinutes(2), cancellationToken);
+        log("Searching for an unpaired SHIELD controller...");
+        var info = await FindAsync(timeout, log, cancellationToken);
         if (info is null)
         {
-            Console.Error.WriteLine("No SHIELD controller found. Is it in pairing mode and unplugged from USB?");
-            return 1;
+            log("No SHIELD controller found. Is it in pairing mode and unplugged from USB?");
+            return false;
         }
 
-        Console.WriteLine($"Pairing with {info.Name}...");
+        log($"Pairing with {info.Name}...");
         var custom = info.Pairing.Custom;
         custom.PairingRequested += (_, e) =>
         {
-            Console.WriteLine($"  pairing request: {e.PairingKind}{(string.IsNullOrEmpty(e.Pin) ? "" : $" (PIN {e.Pin})")}");
+            log($"Pairing request: {e.PairingKind}{(string.IsNullOrEmpty(e.Pin) ? "" : $" (PIN {e.Pin})")}");
             if (e.PairingKind == DevicePairingKinds.ProvidePin)
                 e.Accept("0000");
             else
@@ -30,11 +32,11 @@ internal static class BluetoothPairing
         };
         var result = await custom.PairAsync(
             DevicePairingKinds.ConfirmOnly | DevicePairingKinds.DisplayPin | DevicePairingKinds.ProvidePin | DevicePairingKinds.ConfirmPinMatch);
-        Console.WriteLine($"Pairing result: {result.Status}");
-        return result.Status is DevicePairingResultStatus.Paired or DevicePairingResultStatus.AlreadyPaired ? 0 : 1;
+        log($"Pairing result: {result.Status}");
+        return result.Status is DevicePairingResultStatus.Paired or DevicePairingResultStatus.AlreadyPaired;
     }
 
-    private static async Task<DeviceInformation?> FindAsync(TimeSpan timeout, CancellationToken cancellationToken)
+    private static async Task<DeviceInformation?> FindAsync(TimeSpan timeout, Action<string> log, CancellationToken cancellationToken)
     {
         var found = new TaskCompletionSource<DeviceInformation?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var seen = new Dictionary<string, DeviceInformation>();
@@ -54,7 +56,7 @@ internal static class BluetoothPairing
             lock (seen)
                 seen[device.Id] = device;
             if (!string.IsNullOrEmpty(device.Name))
-                Console.WriteLine($"  seen: {device.Name}");
+                log($"Seen: {device.Name}");
             Check(device);
         };
         watcher.Updated += (_, update) =>

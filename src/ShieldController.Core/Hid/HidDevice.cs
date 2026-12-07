@@ -58,6 +58,21 @@ public sealed class HidDevice : IDisposable
         return result;
     }
 
+    /// <summary>Returns the device instance ID (e.g. <c>HID\VID_0955&amp;PID_7214\...</c>) behind a device interface path.</summary>
+    public static string? GetInstanceId(string path)
+    {
+        var key = DEVPKEY_Device_InstanceId;
+        uint size = 0;
+        int cr = CM_Get_Device_Interface_PropertyW(path, ref key, out _, null, ref size, 0);
+        if (cr != CR_BUFFER_SMALL || size == 0)
+            return null;
+        var buffer = new byte[size];
+        cr = CM_Get_Device_Interface_PropertyW(path, ref key, out _, buffer, ref size, 0);
+        if (cr != CR_SUCCESS)
+            return null;
+        return System.Text.Encoding.Unicode.GetString(buffer, 0, (int)size).TrimEnd('\0');
+    }
+
     /// <summary>Opens a HID device for shared read/write access.</summary>
     public static HidDevice Open(string path)
     {
