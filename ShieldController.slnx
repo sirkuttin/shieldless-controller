@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ShieldController.Cli/ShieldController.Cli.csproj" />
+    <Project Path="src/ShieldController.Core/ShieldController.Core.csproj" />
+  </Folder>
+</Solution>
