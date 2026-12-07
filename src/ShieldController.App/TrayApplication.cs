@@ -10,7 +10,16 @@ internal sealed class TrayApplication : ApplicationContext
     private const string AppName = "SHIELD Controller";
     private const int LowBatteryPercent = 20;
 
+    private static readonly (NvidiaButtonAction Action, string Label)[] NvidiaButtonChoices =
+    [
+        (NvidiaButtonAction.Nothing, "Do nothing"),
+        (NvidiaButtonAction.GameBar, "Open Xbox Game Bar"),
+        (NvidiaButtonAction.XboxGuide, "Xbox Guide button"),
+        (NvidiaButtonAction.VoiceTyping, "Voice typing"),
+    ];
+
     private readonly SynchronizationContext _ui;
+    private readonly AppSettings _settings = AppSettings.Load();
     private readonly FileLog _log = new();
     private readonly ControllerManager _manager = new();
     private readonly NotifyIcon _tray;
@@ -33,12 +42,22 @@ internal sealed class TrayApplication : ApplicationContext
             Checked = StartupRegistration.IsEnabled,
         };
 
+        _manager.NvidiaButtonAction = _settings.NvidiaButton;
+        var nvidiaButton = new ToolStripMenuItem("NVIDIA button");
+        foreach (var (action, label) in NvidiaButtonChoices)
+        {
+            var item = new ToolStripMenuItem(label) { Checked = action == _settings.NvidiaButton, Tag = action };
+            item.Click += (_, _) => SetNvidiaButtonAction(nvidiaButton, action);
+            nvidiaButton.DropDownItems.Add(item);
+        }
+
         var menu = new ContextMenuStrip();
         menu.Items.AddRange(
         [
             _status,
             new ToolStripSeparator(),
             _controllersEnd,
+            nvidiaButton,
             _pair,
             _startWithWindows,
             new ToolStripMenuItem("Open log", null, (_, _) => OpenLog()),
@@ -183,6 +202,22 @@ internal sealed class TrayApplication : ApplicationContext
             _pairing.Dispose();
             _pairing = null;
             _pair.Text = "Pair a controller over Bluetooth...";
+        }
+    }
+
+    private void SetNvidiaButtonAction(ToolStripMenuItem menu, NvidiaButtonAction action)
+    {
+        foreach (ToolStripMenuItem item in menu.DropDownItems)
+            item.Checked = (NvidiaButtonAction)item.Tag! == action;
+        _manager.NvidiaButtonAction = action;
+        _settings.NvidiaButton = action;
+        try
+        {
+            _settings.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.Write($"Could not save settings: {ex.Message}");
         }
     }
 

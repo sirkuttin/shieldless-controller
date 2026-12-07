@@ -30,6 +30,9 @@ public sealed class ControllerManager : IDisposable
 
     public bool IsHidHideAvailable => _hidHide.IsAvailable;
 
+    /// <summary>What the NVIDIA button does; can be changed while running.</summary>
+    public NvidiaButtonAction NvidiaButtonAction { get; set; } = NvidiaButtonAction.GameBar;
+
     public IReadOnlyList<ControllerInfo> Controllers
     {
         get
@@ -89,7 +92,7 @@ public sealed class ControllerManager : IDisposable
     {
         var info = new ControllerInfo(path, HidDevice.GetInstanceId(path));
         _hidHide.Hide(info.InstanceId);
-        var session = new ControllerSession(info, _client!, WriteLog);
+        var session = new ControllerSession(info, _client!, () => NvidiaButtonAction, WriteLog);
         lock (_sessions)
             _sessions[path] = (session, Task.Run(() => RunSessionAsync(session, cancellationToken)));
     }

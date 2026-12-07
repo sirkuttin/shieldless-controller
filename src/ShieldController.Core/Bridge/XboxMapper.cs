@@ -22,10 +22,13 @@ public static class XboxMapper
         (ShieldButtons.Home, Xbox360Button.Guide),
     ];
 
-    public static void Apply(ShieldState state, IXbox360Controller xbox)
+    /// <param name="nvidiaIsGuide">Also press Guide while the NVIDIA button is held.</param>
+    public static void Apply(ShieldState state, IXbox360Controller xbox, bool nvidiaIsGuide = false)
     {
         foreach (var (shield, x) in ButtonMap)
             xbox.SetButtonState(x, state.IsPressed(shield));
+        if (nvidiaIsGuide && state.IsPressed(ShieldButtons.Nvidia))
+            xbox.SetButtonState(Xbox360Button.Guide, true);
 
         var d = state.DPad;
         xbox.SetButtonState(Xbox360Button.Up, d is DPad.Up or DPad.UpLeft or DPad.UpRight);

@@ -7,7 +7,7 @@ using ShieldController.Core.Shield;
 namespace ShieldController.Core.Bridge;
 
 /// <summary>Bridges one physical SHIELD controller to one virtual Xbox 360 controller until it disconnects.</summary>
-internal sealed class ControllerSession(ControllerInfo info, ViGEmClient client, Action<string> log)
+internal sealed class ControllerSession(ControllerInfo info, ViGEmClient client, Func<NvidiaButtonAction> nvidiaButtonAction, Action<string> log)
 {
     private static readonly TimeSpan BatteryPollInterval = TimeSpan.FromMinutes(1);
 
@@ -151,7 +151,7 @@ internal sealed class ControllerSession(ControllerInfo info, ViGEmClient client,
         return null;
     }
 
-    private static async Task ReadLoopAsync(HidDevice device, ShieldCommandChannel commands, IXbox360Controller xbox, CancellationToken cancellationToken)
+    private async Task ReadLoopAsync(HidDevice device, ShieldCommandChannel commands, IXbox360Controller xbox, CancellationToken cancellationToken)
     {
         ShieldState last = default;
         while (true)
@@ -163,15 +163,33 @@ internal sealed class ControllerSession(ControllerInfo info, ViGEmClient client,
                     commands.HandleReply(report);
                     break;
                 case ShieldReports.GamepadReportId when ShieldReports.TryParseGamepad(report, out var state) && state != last:
-                    XboxMapper.Apply(state, xbox);
+                    var nvidiaAction = nvidiaButtonAction();
+                    XboxMapper.Apply(state, xbox, nvidiaIsGuide: nvidiaAction == NvidiaButtonAction.XboxGuide);
                     xbox.SubmitReport();
-                    if (state.IsPressed(ShieldButtons.VolumeUp) && !last.IsPressed(ShieldButtons.VolumeUp))
-                        MediaKeys.VolumeUp();
-                    if (state.IsPressed(ShieldButtons.VolumeDown) && !last.IsPressed(ShieldButtons.VolumeDown))
-                        MediaKeys.VolumeDown();
+                    bool Pressed(ShieldButtons button) => state.IsPressed(button) && !last.IsPressed(button);
+                    if (Pressed(ShieldButtons.VolumeUp))
+                        KeyboardInput.Chord(KeyboardInput.VK_VOLUME_UP);
+                    if (Pressed(ShieldButtons.VolumeDown))
+                        KeyboardInput.Chord(KeyboardInput.VK_VOLUME_DOWN);
+                    if (Pressed(ShieldButtons.Nvidia))
+                        RunNvidiaAction(nvidiaAction);
                     last = state;
                     break;
             }
+        }
+    }
+
+    private static void RunNvidiaAction(NvidiaButtonAction action)
+    {
+        switch (action)
+        {
+            case NvidiaButtonAction.GameBar:
+                KeyboardInput.Chord(KeyboardInput.VK_LWIN, KeyboardInput.VK_G);
+                break;
+            case NvidiaButtonAction.VoiceTyping:
+                KeyboardInput.Chord(KeyboardInput.VK_LWIN, KeyboardInput.VK_H);
+                break;
+            // XboxGuide is handled by XboxMapper; Nothing does nothing.
         }
     }
 }
