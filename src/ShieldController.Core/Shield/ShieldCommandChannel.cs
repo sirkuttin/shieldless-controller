@@ -61,13 +61,14 @@ public sealed class ShieldCommandChannel(HidDevice device)
 
     /// <summary>Reads the battery level in percent.</summary>
     /// <remarks>
-    /// Reply: <c>pct 0b 05 u16 u16 u16 u16 58</c>. The first byte tracked charge (0x32 then 0x33 after charging);
-    /// the u16 values look like voltages or other readings and are not decoded yet.
+    /// Reply (u16 little-endian): average voltage (mV), reserved byte, thermistor, minimum voltage,
+    /// voltage at boot, another voltage, then capacity in percent. Matches the Linux driver's battery layout.
     /// </remarks>
     public async Task<int?> GetBatteryPercentAsync(CancellationToken cancellationToken)
     {
+        const int CapacityOffset = 11;
         var data = await SendAsync(Battery, ReadOnlyMemory<byte>.Empty, cancellationToken).ConfigureAwait(false);
-        return data.Length > 0 && data[0] <= 100 ? data[0] : null;
+        return data.Length > CapacityOffset && data[CapacityOffset] <= 100 ? data[CapacityOffset] : null;
     }
 
     /// <summary>Reads the controller's serial number, e.g. "0324117016306".</summary>
