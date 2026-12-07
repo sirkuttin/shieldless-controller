@@ -25,6 +25,7 @@ public sealed class ControllerManager : IDisposable
 
     public event Action<ControllerInfo>? ControllerConnected;
     public event Action<ControllerInfo>? ControllerDisconnected;
+    public event Action<ControllerInfo>? ControllerUpdated;
     public event Action<string>? Log;
 
     public bool IsHidHideAvailable => _hidHide.IsAvailable;
@@ -103,8 +104,12 @@ public sealed class ControllerManager : IDisposable
             {
                 ready = true;
                 info.IsConnected = true;
-                WriteLog($"{info.DisplayName} connected{(info.SerialNumber is null ? "" : $", serial {info.SerialNumber}")}");
+                WriteLog($"{info.DisplayName} connected{(info.SerialNumber is null ? "" : $", serial {info.SerialNumber}")}, battery {info.BatteryPercent?.ToString() ?? "?"}%");
                 ControllerConnected?.Invoke(info);
+            }, () =>
+            {
+                WriteLog($"{info.DisplayName}: battery {info.BatteryPercent}%");
+                ControllerUpdated?.Invoke(info);
             }, cancellationToken);
         }
         catch (OperationCanceledException)

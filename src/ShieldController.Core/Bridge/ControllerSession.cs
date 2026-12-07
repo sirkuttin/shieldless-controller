@@ -8,11 +8,14 @@ namespace ShieldController.Core.Bridge;
 /// <summary>Bridges one physical SHIELD controller to one virtual Xbox 360 controller until it disconnects.</summary>
 internal sealed class ControllerSession(ControllerInfo info, ViGEmClient client, Action<string> log)
 {
+    private static readonly TimeSpan BatteryPollInterval = TimeSpan.FromMinutes(1);
+
     public ControllerInfo Info { get; } = info;
 
     /// <summary>Runs until the controller disconnects (throws <see cref="IOException"/>) or cancellation.</summary>
     /// <param name="onReady">Called once the virtual controller is up and the serial number has been queried.</param>
-    public async Task RunAsync(Action onReady, CancellationToken cancellationToken)
+    /// <param name="onUpdated">Called when <see cref="ControllerInfo"/> details change later (battery level).</param>
+    public async Task RunAsync(Action onReady, Action onUpdated, CancellationToken cancellationToken)
     {
         using var device = HidDevice.Open(Info.Path);
         var commands = new ShieldCommandChannel(device);
@@ -39,12 +42,56 @@ internal sealed class ControllerSession(ControllerInfo info, ViGEmClient client,
             {
                 log($"{Info.DisplayName}: no reply to serial number request");
             }
+            Info.BatteryPercent = await TryGetBatteryAsync(commands, cancellationToken);
             onReady();
-            await readLoop;
+
+            using var stopPolling = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var batteryLoop = PollBatteryAsync(commands, onUpdated, stopPolling.Token);
+            try
+            {
+                await readLoop;
+            }
+            finally
+            {
+                stopPolling.Cancel();
+                await batteryLoop;
+            }
         }
         finally
         {
             xbox.Disconnect();
+        }
+    }
+
+    private async Task PollBatteryAsync(ShieldCommandChannel commands, Action onUpdated, CancellationToken cancellationToken)
+    {
+        try
+        {
+            while (true)
+            {
+                await Task.Delay(BatteryPollInterval, cancellationToken);
+                int? percent = await TryGetBatteryAsync(commands, cancellationToken);
+                if (percent is not null && percent != Info.BatteryPercent)
+                {
+                    Info.BatteryPercent = percent;
+                    onUpdated();
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private static async Task<int?> TryGetBatteryAsync(ShieldCommandChannel commands, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await commands.GetBatteryPercentAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException)
+        {
+            return null;
         }
     }
 

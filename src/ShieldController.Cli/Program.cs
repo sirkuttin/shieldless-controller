@@ -12,7 +12,11 @@ Console.CancelKeyPress += (_, e) =>
 };
 
 if (args.Contains("--probe"))
-    return await ProbeAsync(cts.Token);
+{
+    // Optional hex command codes after --probe, e.g. "--probe 07 46"; defaults to firmware version and serial number.
+    var commands = args.SkipWhile(a => a != "--probe").Skip(1).Select(a => Convert.ToByte(a, 16)).ToArray();
+    return await ProbeAsync(commands.Length > 0 ? commands : [ShieldCommandChannel.FirmwareVersion, ShieldCommandChannel.SerialNumber], cts.Token);
+}
 if (args.Contains("--pair"))
     return await BluetoothPairing.PairAsync(TimeSpan.FromMinutes(2), Console.WriteLine, cts.Token) ? 0 : 1;
 
@@ -37,8 +41,8 @@ catch (OperationCanceledException)
 }
 return 0;
 
-// Sends the firmware-version and serial-number commands and prints every report for a few seconds.
-static async Task<int> ProbeAsync(CancellationToken cancellationToken)
+// Sends the given commands and prints every report for a few seconds.
+static async Task<int> ProbeAsync(byte[] commands, CancellationToken cancellationToken)
 {
     var path = HidDevice.FindPaths(ShieldReports.VendorId, ShieldReports.ProductId).FirstOrDefault();
     if (path is null)
@@ -69,7 +73,7 @@ static async Task<int> ProbeAsync(CancellationToken cancellationToken)
         }
     });
     byte seq = 1;
-    foreach (byte cmd in new[] { ShieldCommandChannel.FirmwareVersion, ShieldCommandChannel.SerialNumber })
+    foreach (byte cmd in commands)
     {
         Console.WriteLine($"  out: command 0x{cmd:X2}");
         await device.WriteReportAsync(new byte[] { ShieldReports.CommandReportId, cmd, seq++ }, cancellationToken);

@@ -12,6 +12,7 @@ namespace ShieldController.Core.Shield;
 public sealed class ShieldCommandChannel(HidDevice device)
 {
     public const byte FirmwareVersion = 0x01;
+    public const byte Battery = 0x07;
     public const byte SerialNumber = 0x10;
 
     private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(1);
@@ -50,6 +51,17 @@ public sealed class ShieldCommandChannel(HidDevice device)
         if (!_pending.TryGetValue((report[1], report[2]), out var reply))
             return false;
         return reply.TrySetResult(report[3..].ToArray());
+    }
+
+    /// <summary>Reads the battery level in percent.</summary>
+    /// <remarks>
+    /// Reply: <c>pct 0b 05 u16 u16 u16 u16 58</c>. The first byte tracked charge (0x32 then 0x33 after charging);
+    /// the u16 values look like voltages or other readings and are not decoded yet.
+    /// </remarks>
+    public async Task<int?> GetBatteryPercentAsync(CancellationToken cancellationToken)
+    {
+        var data = await SendAsync(Battery, ReadOnlyMemory<byte>.Empty, cancellationToken).ConfigureAwait(false);
+        return data.Length > 0 && data[0] <= 100 ? data[0] : null;
     }
 
     /// <summary>Reads the controller's serial number, e.g. "0324117016306".</summary>

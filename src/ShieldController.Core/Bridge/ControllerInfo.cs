@@ -23,6 +23,9 @@ public sealed class ControllerInfo(string path, string? instanceId)
 
     public string? SerialNumber { get; internal set; }
 
+    /// <summary>Battery level in percent, refreshed every minute; null until the first reading.</summary>
+    public int? BatteryPercent { get; internal set; }
+
     /// <summary>Xbox player slot (1-4) Windows assigned to the virtual controller, if known.</summary>
     public int? PlayerNumber { get; internal set; }
 

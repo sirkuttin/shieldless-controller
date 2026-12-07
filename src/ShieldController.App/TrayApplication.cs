@@ -8,6 +8,7 @@ namespace ShieldController.App;
 internal sealed class TrayApplication : ApplicationContext
 {
     private const string AppName = "SHIELD Controller";
+    private const int LowBatteryPercent = 20;
 
     private readonly SynchronizationContext _ui;
     private readonly FileLog _log = new();
@@ -19,6 +20,7 @@ internal sealed class TrayApplication : ApplicationContext
     private readonly ToolStripMenuItem _startWithWindows;
     private readonly Icon _idleIcon = TrayIcons.Create(connected: false);
     private readonly Icon _connectedIcon = TrayIcons.Create(connected: true);
+    private readonly Dictionary<string, int> _lastBattery = new(StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource? _pairing;
 
     public TrayApplication()
@@ -55,6 +57,7 @@ internal sealed class TrayApplication : ApplicationContext
         _manager.Log += message => _log.Write(message);
         _manager.ControllerConnected += info => _ui.Post(_ => OnConnected(info), null);
         _manager.ControllerDisconnected += info => _ui.Post(_ => OnDisconnected(info), null);
+        _manager.ControllerUpdated += info => _ui.Post(_ => OnUpdated(info), null);
 
         _log.Write("Starting");
         try
@@ -97,13 +100,32 @@ internal sealed class TrayApplication : ApplicationContext
     private void OnConnected(ControllerInfo info)
     {
         RefreshStatus();
-        Notify($"{info.DisplayName} connected.", ToolTipIcon.Info);
+        string battery = info.BatteryPercent is { } p ? $" Battery {p}%." : "";
+        Notify($"{info.DisplayName} connected.{battery}", ToolTipIcon.Info);
+        CheckLowBattery(info, previous: null);
     }
 
     private void OnDisconnected(ControllerInfo info)
     {
+        _lastBattery.Remove(info.Path);
         RefreshStatus();
         Notify($"{info.DisplayName} disconnected.", ToolTipIcon.Info);
+    }
+
+    private void OnUpdated(ControllerInfo info)
+    {
+        RefreshStatus();
+        CheckLowBattery(info, _lastBattery.GetValueOrDefault(info.Path));
+    }
+
+    // Warns once when the level drops to or below the threshold, not on every reading below it.
+    private void CheckLowBattery(ControllerInfo info, int? previous)
+    {
+        if (info.BatteryPercent is not { } percent)
+            return;
+        _lastBattery[info.Path] = percent;
+        if (percent <= LowBatteryPercent && (previous is null || previous > LowBatteryPercent))
+            Notify($"{info.DisplayName} battery is low ({percent}%).", ToolTipIcon.Warning);
     }
 
     private void RefreshStatus()
@@ -117,8 +139,9 @@ internal sealed class TrayApplication : ApplicationContext
             items.RemoveAt(start);
         foreach (var c in controllers)
         {
+            string battery = c.BatteryPercent is { } p ? $"  ·  battery {p}%" : "";
             string serial = c.SerialNumber is null ? "" : $"  ·  serial {c.SerialNumber}";
-            items.Insert(start++, new ToolStripMenuItem($"{c.DisplayName}{serial}") { Enabled = false });
+            items.Insert(start++, new ToolStripMenuItem($"{c.DisplayName}{battery}{serial}") { Enabled = false });
         }
 
         _status.Text = controllers.Count switch

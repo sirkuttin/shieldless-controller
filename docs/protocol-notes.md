@@ -40,7 +40,7 @@ Unsolicited notifications from the controller use seq `0xFE` (e.g. `03 35 FE ...
 |---|---|---|
 | `0x65` | `01 01 12 00 01 01 00 00 0a 00 01 01 00 00 0a 00 01 01 1a` | Sent twice on connect. Configuration? |
 | `0x01` | - | `24 01 12 00 05 01 2c 44 f3 fa d5 0a 3f 57`. Firmware version / build info? |
-| `0x07` | - | `32 0b 05 d1 03 35 0a d9 0a 90 0a 58`. Battery (0x32 = 50 %?) and voltages? |
+| `0x07` | - | Battery. First byte = percent (likely: 0x32 = 50 % on the SHIELD, 0x33 = 51 % after some USB charging). Then `0b 05`, four u16 LE values (voltages?) and `58`. Works over USB and Windows Bluetooth. |
 | `0x0E` | `01` / `00` | Toggled on/off while the Assistant mic is open. Mic stream control? |
 | `0x10` | - | `00 02` + ASCII serial number `0324117016306` |
 | `0x2E` | index | Reads statistic `index`. Reply: index, u32 value, next index. Used to walk a table. |
