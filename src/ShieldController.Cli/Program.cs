@@ -14,6 +14,8 @@ Console.CancelKeyPress += (_, e) =>
 
 if (args.Contains("--probe"))
     return await ProbeAsync(cts.Token);
+if (args.Contains("--pair"))
+    return await BluetoothPairing.PairAsync(cts.Token);
 
 ViGEmClient client;
 try
@@ -79,6 +81,10 @@ static async Task RunAsync(HidDevice device, ViGEmClient client, CancellationTok
                 continue;
             XboxMapper.Apply(state, xbox);
             xbox.SubmitReport();
+            if (state.IsPressed(ShieldButtons.VolumeUp) && !last.IsPressed(ShieldButtons.VolumeUp))
+                MediaKeys.VolumeUp();
+            if (state.IsPressed(ShieldButtons.VolumeDown) && !last.IsPressed(ShieldButtons.VolumeDown))
+                MediaKeys.VolumeDown();
             if (state.Buttons != last.Buttons || state.DPad != last.DPad)
                 Console.WriteLine($"Buttons: {state.Buttons}  D-pad: {state.DPad}");
             last = state;

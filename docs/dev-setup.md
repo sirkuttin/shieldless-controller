@@ -10,7 +10,7 @@
 
 ```powershell
 $cli = 'C:\Program Files\Nefarius Software Solutions\HidHide\x64\HidHideCLI.exe'
-& $cli --app-reg "<repo>\src\ShieldController.Cli\bin\Debug\net10.0-windows\ShieldController.Cli.exe" `
+& $cli --app-reg "<repo>\src\ShieldController.Cli\bin\Debug\net10.0-windows10.0.19041.0\ShieldController.Cli.exe" `
        --dev-hide "HID\VID_0955&PID_7214\<instance>" --cloak-on
 ```
 
