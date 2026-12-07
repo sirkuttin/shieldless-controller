@@ -41,6 +41,23 @@ dotnet run --project src\ShieldController.Cli -- --probe # query firmware and se
 dotnet run --project src\ShieldController.Cli -- --pair  # pair over Bluetooth
 ```
 
-The tray app logs to `%LOCALAPPDATA%\ShieldController\log.txt`.
+The tray app logs to `%LOCALAPPDATA%\ShieldController\log.txt` and keeps its settings in `settings.json` next to it.
+`ShieldController.exe --exit` asks a running instance to quit cleanly (the uninstaller uses it so controllers get unhidden).
+
+## Installer
+
+Requires [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`).
+
+```powershell
+.\installer\build.ps1
+```
+
+This publishes the tray app self-contained for win-x64 into `artifacts\publish`, downloads the ViGEmBus and
+HidHide installers into `installer\redist` (checked against pinned SHA-256 hashes), and compiles
+`installer\ShieldlessController.iss` into `artifacts\ShieldlessControllerSetup-<version>.exe`.
+The version comes from `<Version>` in `ShieldController.App.csproj`.
+
+The installer only runs the driver installers if their services aren't present, using Advanced Installer's
+silent switches (`/exenoui /qn /norestart`); exit code 3010 makes setup ask for a restart at the end.
 
 If the controller is also paired with a SHIELD TV and connects to it over Bluetooth, its input goes there instead of to the PC.

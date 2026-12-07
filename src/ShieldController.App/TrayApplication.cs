@@ -42,6 +42,8 @@ internal sealed class TrayApplication : ApplicationContext
     private readonly Icon _connectedIcon = TrayIcons.Create(connected: true);
     private readonly Dictionary<string, int> _lastBattery = new(StringComparer.OrdinalIgnoreCase);
     private readonly HeadphoneVolumeGuard _headphoneVolume;
+    private readonly EventWaitHandle _exitRequested = new(false, EventResetMode.AutoReset, Program.ExitEventName);
+    private readonly RegisteredWaitHandle _exitWait;
     private CancellationTokenSource? _pairing;
 
     public TrayApplication()
@@ -96,6 +98,8 @@ internal sealed class TrayApplication : ApplicationContext
         _manager.ControllerDisconnected += info => _ui.Post(_ => OnDisconnected(info), null);
         _manager.ControllerUpdated += info => _ui.Post(_ => OnUpdated(info), null);
 
+        _exitWait = ThreadPool.RegisterWaitForSingleObject(_exitRequested, (_, _) => _ui.Post(_ => ExitThread(), null), null, Timeout.Infinite, executeOnlyOnce: true);
+
         _log.Write("Starting");
         try
         {
@@ -126,6 +130,8 @@ internal sealed class TrayApplication : ApplicationContext
     {
         if (disposing)
         {
+            _exitWait.Unregister(null);
+            _exitRequested.Dispose();
             _manager.Dispose();
             _headphoneVolume.Dispose();
             _tray.Dispose();
