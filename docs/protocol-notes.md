@@ -49,7 +49,12 @@ Unsolicited notifications from the controller use seq `0xFE` (e.g. `03 35 FE ...
 | `0x62` | `01 a0 05` (set) / `00` (get) | Gets or sets a 16-bit value, here `0x05A0` = 1440. Idle power-off timeout? |
 | `0x3A 0x3B 0x46 0x48 0x49 0x52 0x54 0x63 0x98 0x9A 0x9B 0x12` | various | Unknown, queried at connect |
 
-Rumble and LED commands have not been captured yet.
+`0x39` haptics (confirmed on the controller, USB-independent, works over Windows Bluetooth):
+`04 39 00 01 <left> <right>`, 0 = off, 0xFF = full. Left is the heavier motor, right the lighter one, matching
+an Xbox controller's large/small motors. No reply is needed.
+
+Command numbering matches the Linux driver `hid-nvidia-shield.c`: FW_VERSION 0x01, LED 0x06, BATTERY 0x07,
+BOARD_INFO 0x10, USB_INIT 0x35, HAPTICS 0x39, BLUETOOTH_INIT 0x3A, CHARGER 0x46.
 
 ## Report 0x0A: debug text (confirmed)
 

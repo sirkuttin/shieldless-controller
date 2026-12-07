@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using Nefarius.ViGEm.Client;
 using Nefarius.ViGEm.Client.Targets;
 using ShieldController.Core.Hid;
@@ -21,18 +22,23 @@ internal sealed class ControllerSession(ControllerInfo info, ViGEmClient client,
         var commands = new ShieldCommandChannel(device);
         IXbox360Controller xbox = client.CreateXbox360Controller();
         xbox.AutoSubmitReport = false;
+
+        // Games can send rumble updates faster than Bluetooth delivers them; only the latest value matters.
+        var rumble = Channel.CreateBounded<(byte Large, byte Small)>(
+            new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
         (byte Large, byte Small) lastRumble = (0, 0);
         xbox.FeedbackReceived += (_, e) =>
         {
             if ((e.LargeMotor, e.SmallMotor) == lastRumble)
                 return;
             lastRumble = (e.LargeMotor, e.SmallMotor);
-            log($"{Info.DisplayName}: rumble request large={e.LargeMotor} small={e.SmallMotor} (not supported yet)");
+            rumble.Writer.TryWrite(lastRumble);
         };
         xbox.Connect();
         try
         {
             var readLoop = ReadLoopAsync(device, commands, xbox, cancellationToken);
+            var rumbleLoop = ForwardRumbleAsync(rumble.Reader, commands, cancellationToken);
             Info.PlayerNumber = await GetPlayerNumberAsync(xbox, cancellationToken);
             try
             {
@@ -55,11 +61,44 @@ internal sealed class ControllerSession(ControllerInfo info, ViGEmClient client,
             {
                 stopPolling.Cancel();
                 await batteryLoop;
+                rumble.Writer.TryComplete();
+                await rumbleLoop;
             }
         }
         finally
         {
             xbox.Disconnect();
+        }
+    }
+
+    private async Task ForwardRumbleAsync(ChannelReader<(byte Large, byte Small)> requests, ShieldCommandChannel commands, CancellationToken cancellationToken)
+    {
+        bool running = false;
+        try
+        {
+            await foreach (var (large, small) in requests.ReadAllAsync(cancellationToken))
+            {
+                await commands.SetRumbleAsync(large, small, cancellationToken);
+                running = large != 0 || small != 0;
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or IOException)
+        {
+        }
+        finally
+        {
+            // Never leave the motors running when the session ends (app exit or the game didn't stop them).
+            if (running)
+            {
+                try
+                {
+                    await commands.SetRumbleAsync(0, 0, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(1));
+                }
+                catch (Exception)
+                {
+                    log($"{Info.DisplayName}: could not stop rumble");
+                }
+            }
         }
     }
 

@@ -9,12 +9,14 @@ This tray app turns it into a virtual Xbox 360 controller and hides the raw devi
 
 - Xbox 360 emulation: all buttons, sticks, triggers and D-pad; Home acts as the Guide button
 - USB and Bluetooth, several controllers at once (one Xbox controller each)
+- Rumble (game vibration is forwarded to both motors)
+- Battery level in the tray, with a low-battery warning
 - Volume control on the controller adjusts the Windows volume
 - Headphone jack works over Bluetooth (Windows handles it as normal Bluetooth headphones)
 - Bluetooth pairing from the tray menu
 - Start with Windows
 
-Not yet: rumble, battery level, microphone.
+Not yet: microphone.
 
 ## Requirements
 

@@ -14,6 +14,7 @@ public sealed class ShieldCommandChannel(HidDevice device)
     public const byte FirmwareVersion = 0x01;
     public const byte Battery = 0x07;
     public const byte SerialNumber = 0x10;
+    public const byte Haptics = 0x39;
 
     private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(1);
 
@@ -52,6 +53,11 @@ public sealed class ShieldCommandChannel(HidDevice device)
             return false;
         return reply.TrySetResult(report[3..].ToArray());
     }
+
+    /// <summary>Sets both rumble motors (0 = off, 255 = full). Doesn't wait for a reply.</summary>
+    /// <remarks>Report: <c>04 39 00 01 left right</c>. Left is the heavy motor, right the light one, as on an Xbox controller.</remarks>
+    public Task SetRumbleAsync(byte left, byte right, CancellationToken cancellationToken) =>
+        device.WriteReportAsync(new byte[] { ShieldReports.CommandReportId, Haptics, 0x00, 0x01, left, right }, cancellationToken);
 
     /// <summary>Reads the battery level in percent.</summary>
     /// <remarks>
