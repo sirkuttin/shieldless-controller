@@ -8,8 +8,8 @@ static class Program
         using var singleInstance = new Mutex(true, @"Local\ShieldController.App", out bool isFirst);
         if (!isFirst)
         {
-            MessageBox.Show("SHIELD Controller is already running. Look for its icon in the system tray.",
-                "SHIELD Controller", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show("Shieldless Controller is already running. Look for its icon in the system tray.",
+                "Shieldless Controller", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 

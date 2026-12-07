@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using ShieldController.Core.Audio;
 using ShieldController.Core.Bluetooth;
 using ShieldController.Core.Bridge;
 
@@ -7,7 +8,7 @@ namespace ShieldController.App;
 /// <summary>The tray icon and its menu. All UI work happens on the UI thread; manager events are marshalled to it.</summary>
 internal sealed class TrayApplication : ApplicationContext
 {
-    private const string AppName = "SHIELD Controller";
+    private const string AppName = "Shieldless Controller";
     private const int LowBatteryPercent = 20;
 
     private static readonly (NvidiaButtonAction Action, string Label)[] NvidiaButtonChoices =
@@ -16,6 +17,16 @@ internal sealed class TrayApplication : ApplicationContext
         (NvidiaButtonAction.GameBar, "Open Xbox Game Bar"),
         (NvidiaButtonAction.XboxGuide, "Xbox Guide button"),
         (NvidiaButtonAction.VoiceTyping, "Voice typing"),
+    ];
+
+    private static readonly (int? Percent, string Label)[] HeadphoneVolumeChoices =
+    [
+        (null, "Don't change"),
+        (5, "5%"),
+        (10, "10%"),
+        (20, "20%"),
+        (30, "30%"),
+        (50, "50%"),
     ];
 
     private readonly SynchronizationContext _ui;
@@ -30,6 +41,7 @@ internal sealed class TrayApplication : ApplicationContext
     private readonly Icon _idleIcon = TrayIcons.Create(connected: false);
     private readonly Icon _connectedIcon = TrayIcons.Create(connected: true);
     private readonly Dictionary<string, int> _lastBattery = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HeadphoneVolumeGuard _headphoneVolume;
     private CancellationTokenSource? _pairing;
 
     public TrayApplication()
@@ -43,13 +55,18 @@ internal sealed class TrayApplication : ApplicationContext
         };
 
         _manager.NvidiaButtonAction = _settings.NvidiaButton;
-        var nvidiaButton = new ToolStripMenuItem("NVIDIA button");
-        foreach (var (action, label) in NvidiaButtonChoices)
+        var nvidiaButton = RadioMenu("NVIDIA button", NvidiaButtonChoices, _settings.NvidiaButton, action =>
         {
-            var item = new ToolStripMenuItem(label) { Checked = action == _settings.NvidiaButton, Tag = action };
-            item.Click += (_, _) => SetNvidiaButtonAction(nvidiaButton, action);
-            nvidiaButton.DropDownItems.Add(item);
-        }
+            _manager.NvidiaButtonAction = action;
+            _settings.NvidiaButton = action;
+        });
+
+        _headphoneVolume = new HeadphoneVolumeGuard(_log.Write) { StartVolumePercent = _settings.HeadphoneStartVolume };
+        var headphoneVolume = RadioMenu("Headphone starting volume", HeadphoneVolumeChoices, _settings.HeadphoneStartVolume, percent =>
+        {
+            _headphoneVolume.StartVolumePercent = percent;
+            _settings.HeadphoneStartVolume = percent;
+        });
 
         var menu = new ContextMenuStrip();
         menu.Items.AddRange(
@@ -58,6 +75,7 @@ internal sealed class TrayApplication : ApplicationContext
             new ToolStripSeparator(),
             _controllersEnd,
             nvidiaButton,
+            headphoneVolume,
             _pair,
             _startWithWindows,
             new ToolStripMenuItem("Open log", null, (_, _) => OpenLog()),
@@ -109,6 +127,7 @@ internal sealed class TrayApplication : ApplicationContext
         if (disposing)
         {
             _manager.Dispose();
+            _headphoneVolume.Dispose();
             _tray.Dispose();
             _idleIcon.Dispose();
             _connectedIcon.Dispose();
@@ -205,12 +224,27 @@ internal sealed class TrayApplication : ApplicationContext
         }
     }
 
-    private void SetNvidiaButtonAction(ToolStripMenuItem menu, NvidiaButtonAction action)
+    /// <summary>A submenu of mutually exclusive choices; picking one applies it and saves the settings.</summary>
+    private ToolStripMenuItem RadioMenu<T>(string title, (T Value, string Label)[] choices, T current, Action<T> apply)
     {
-        foreach (ToolStripMenuItem item in menu.DropDownItems)
-            item.Checked = (NvidiaButtonAction)item.Tag! == action;
-        _manager.NvidiaButtonAction = action;
-        _settings.NvidiaButton = action;
+        var menu = new ToolStripMenuItem(title);
+        foreach (var (value, label) in choices)
+        {
+            var item = new ToolStripMenuItem(label) { Checked = EqualityComparer<T>.Default.Equals(value, current) };
+            item.Click += (_, _) =>
+            {
+                foreach (ToolStripMenuItem other in menu.DropDownItems)
+                    other.Checked = other == item;
+                apply(value);
+                SaveSettings();
+            };
+            menu.DropDownItems.Add(item);
+        }
+        return menu;
+    }
+
+    private void SaveSettings()
+    {
         try
         {
             _settings.Save();

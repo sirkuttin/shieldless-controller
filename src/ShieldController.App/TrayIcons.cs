@@ -17,15 +17,24 @@ internal static class TrayIcons
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.ScaleTransform(size / 32f, size / 32f);
-            using var body = new GraphicsPath();
-            body.AddEllipse(1, 9, 14, 18);   // left grip
-            body.AddEllipse(17, 9, 14, 18);  // right grip
-            body.AddRectangle(new RectangleF(7, 8, 18, 12));
+            // Same drawing as assets/app.ico. Winding fill so the overlapping shapes merge instead of cancelling out.
+            using var body = new GraphicsPath(FillMode.Winding);
+            body.AddEllipse(2, 13, 11, 15);      // left grip
+            body.AddEllipse(19, 13, 11, 15);     // right grip
+            body.AddArc(2, 7, 10, 10, 180, 90);  // rounded body
+            body.AddArc(20, 7, 10, 10, 270, 90);
+            body.AddArc(20, 13, 10, 10, 0, 90);
+            body.AddArc(2, 13, 10, 10, 90, 90);
+            body.CloseFigure();
             using var fill = new SolidBrush(connected ? Connected : Idle);
             g.FillPath(fill, body);
-            using var hole = new SolidBrush(Color.FromArgb(0x20, 0x20, 0x20));
-            g.FillEllipse(hole, 6, 12, 5, 5);   // left stick
-            g.FillEllipse(hole, 21, 12, 5, 5);  // right stick
+            using var dark = new SolidBrush(Color.FromArgb(0x20, 0x20, 0x20));
+            g.FillRectangle(dark, 6, 13, 6, 2);  // d-pad
+            g.FillRectangle(dark, 8, 11, 2, 6);
+            g.FillEllipse(dark, 20, 10, 3, 3);   // face buttons
+            g.FillEllipse(dark, 23, 13, 3, 3);
+            g.FillEllipse(dark, 17, 13, 3, 3);
+            g.FillEllipse(dark, 20, 16, 3, 3);
         }
         nint handle = bitmap.GetHicon();
         try

@@ -9,6 +9,10 @@
     <AssemblyName>ShieldController</AssemblyName>
     <RootNamespace>ShieldController.App</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
+    <Version>0.1.0</Version>
+    <Product>Shieldless Controller</Product>
+    <Description>Windows support for the 2017 NVIDIA SHIELD controller</Description>
   </PropertyGroup>
 
   <ItemGroup>

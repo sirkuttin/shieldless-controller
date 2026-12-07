@@ -15,6 +15,9 @@ internal sealed class AppSettings
 
     public NvidiaButtonAction NvidiaButton { get; set; } = NvidiaButtonAction.GameBar;
 
+    /// <summary>Volume (percent) the controller's headphone output starts at when it becomes active; null = leave alone.</summary>
+    public int? HeadphoneStartVolume { get; set; } = 10;
+
     private static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ShieldController", "settings.json");
 
